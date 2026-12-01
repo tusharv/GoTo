@@ -1,4 +1,4 @@
-/*global Typed axios secret*/
+/*global Typed axios secret pickRandomUnsplashQuery */
 
 // Config data loaded from centralized JSON file
 let config = {};
@@ -21,7 +21,8 @@ let config = {};
 let dateContainnner, timeContainer;
 let isVisible = true;
 let typed;
-const BGIMAGE_DELAY = 300; // 60 second * 5 mins = 300
+const BGIMAGE_DELAY = 300; // 5 minutes in seconds
+let wallpaperFetchInFlight = false;
 
 const month = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -54,12 +55,10 @@ function init() {
 		}
 	});
 	
-	// Add keyboard shortcut for manual refresh (Ctrl+R or Cmd+R)
+	// New background only (Cmd/Ctrl+Shift+R) — leave normal reload on Cmd/Ctrl+R
 	document.addEventListener('keydown', (e) => {
-		if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
+		if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'r') {
 			e.preventDefault();
-			// Clear cache and get new image
-			localStorage.removeItem('wallpaper');
 			forceNewBgImage();
 		}
 	});
@@ -228,101 +227,198 @@ function nth(d) {
 	return '<sup>' + result + '</sup>';
 }
 
+function readWallpaperCache() {
+	try {
+		const raw = localStorage.getItem('wallpaper');
+		if (!raw) return null;
+		const parsed = JSON.parse(raw);
+		if (!parsed || !parsed.image) return null;
+		return parsed;
+	} catch (e) {
+		console.error('Error reading wallpaper cache:', e);
+		return null;
+	}
+}
+
+function isWallpaperCacheFresh(wallpaper) {
+	if (!wallpaper || !wallpaper.timestamp) return false;
+	const now = Date.now() / 1000;
+	return (now - Number(wallpaper.timestamp)) < BGIMAGE_DELAY;
+}
+
+function buildRandomPhotoRequestUrl(query) {
+	const params = new URLSearchParams({
+		client_id: secret.unsplash.API_KEY,
+		orientation: 'landscape',
+		query,
+		count: '1',
+		content_filter: 'high'
+	});
+	return 'https://api.unsplash.com/photos/random?' + params.toString();
+}
+
+function selectWallpaperImageUrl(photo) {
+	if (photo.urls && photo.urls.regular) {
+		return photo.urls.regular;
+	}
+	if (photo.urls && photo.urls.full) {
+		return photo.urls.full;
+	}
+	return photo.urls && photo.urls.small;
+}
+
+function mapUnsplashPhotoToWallpaper(photo, query) {
+	const description = photo.description || photo.alt_description || 'Beautiful photo';
+	return {
+		image: selectWallpaperImageUrl(photo),
+		color: photo.color,
+		description,
+		name: photo.user.name,
+		link: photo.user.links.html,
+		photo_link: photo.links.html,
+		query,
+		timestamp: Date.now() / 1000
+	};
+}
+
+function getFallbackWallpaper() {
+	return {
+		image: '../image/default.jpeg',
+		color: '#1a1a1a',
+		description: 'Default background image',
+		name: 'Brandon Griggs',
+		link: 'https://unsplash.com/@paralitik',
+		photo_link: 'https://unsplash.com/photos',
+		query: 'nature',
+		timestamp: Date.now() / 1000
+	};
+}
+
+function setWallpaperAttribution(wallpaper) {
+	const descriptionElement = document.getElementById('description');
+	if (descriptionElement) {
+		descriptionElement.textContent = wallpaper.description || 'Beautiful photo';
+		if (wallpaper.query) {
+			descriptionElement.title = 'Category: ' + wallpaper.query;
+		}
+	}
+	const nameEl = document.getElementById('name');
+	const linkEl = document.getElementById('link');
+	const photoLinkEl = document.getElementById('photo_link');
+	if (nameEl) nameEl.textContent = wallpaper.name || '';
+	if (linkEl && wallpaper.link) {
+		linkEl.href = wallpaper.link + '?utm_source=GoToExtension&utm_medium=referral';
+	}
+	if (photoLinkEl) {
+		const photoHref = wallpaper.photo_link || 'https://unsplash.com/';
+		photoLinkEl.href = photoHref + (photoHref.includes('?') ? '&' : '?') + 'utm_source=GoToExtension&utm_medium=referral';
+	}
+}
+
+function getWallpaperLayer() {
+	return document.getElementById('wallpaper');
+}
+
+function updateWallpaper(wallpaper, options = {}) {
+	const animate = options.animate !== false;
+	const layer = getWallpaperLayer();
+	const color = wallpaper.color || '#1a1a1a';
+	document.body.style.backgroundColor = color;
+	setWallpaperAttribution(wallpaper);
+
+	if (!layer || !wallpaper.image) {
+		return;
+	}
+
+	layer.style.backgroundColor = color;
+
+	const reveal = () => {
+		layer.style.backgroundImage = 'url(' + wallpaper.image + ')';
+		layer.classList.remove('is-loading');
+		if (animate) {
+			layer.classList.remove('is-ready');
+			requestAnimationFrame(() => layer.classList.add('is-ready'));
+		} else {
+			layer.classList.add('is-ready');
+		}
+	};
+
+	if (!animate) {
+		reveal();
+		return;
+	}
+
+	layer.classList.add('is-loading');
+	const img = new Image();
+	img.onload = reveal;
+	img.onerror = reveal;
+	img.src = wallpaper.image;
+}
+
 function forceNewBgImage() {
-	// Clear any existing wallpaper cache
-	console.log('Force refreshing wallpaper - clearing cache');
 	localStorage.removeItem('wallpaper');
 	fetchNewWallpaper();
 }
 
 function getBgImage() {
-	var then = localStorage.getItem('wallpaper');
-	if(then){
-		let now = new Date() / 1000;
-		then = JSON.parse(then);
-		let timeDiff = now - Number(then.timestamp);
-		console.log('Cache check - Time diff:', timeDiff, 'BGIMAGE_DELAY:', BGIMAGE_DELAY);
-		if(timeDiff < BGIMAGE_DELAY){
-			console.log('Using cached wallpaper');
-			updateWallpaper(then);
+	const cached = readWallpaperCache();
+	if (cached) {
+		updateWallpaper(cached, { animate: false });
+		if (isWallpaperCacheFresh(cached)) {
 			return;
 		}
-		console.log('Cache expired, fetching new wallpaper');
+		fetchNewWallpaper(cached.query);
+		return;
 	}
-	console.log('No cache found, fetching new wallpaper');
 	fetchNewWallpaper();
 }
 
-function fetchNewWallpaper() {
-    
-	// Load user-selected queries from localStorage (set by options page), fallback to default if not set
-	let defaultQueries = ['nature', 'animals', 'landscape', 'minimalist', 'abstract', 'architecture'];
-	let userQueries = [];
-	try {
-		const stored = localStorage.getItem('unsplashQueries');
-		if (stored) {
-			const parsed = JSON.parse(stored);
-			if (Array.isArray(parsed) && parsed.length > 0) {
-				userQueries = parsed;
-			}
-		}
-	} catch (e) {
-		console.error('Error fetching new wallpaper:', e);
-		// fallback to default
+function fetchNewWallpaper(previousQuery) {
+	if (wallpaperFetchInFlight) {
+		return;
 	}
-	// Randomly select one query to increase variety
-	const availableQueries = userQueries.length > 0 ? userQueries : defaultQueries;
-	const randomQuery = availableQueries[Math.floor(Math.random() * availableQueries.length)];
-	
-	// Add cache busting parameter to ensure different images
-	const cacheBuster = Date.now();
-	axios.get('https://api.unsplash.com/photos/random?client_id=' + secret.unsplash.API_KEY + '&orientation=landscape&query=' + encodeURIComponent(randomQuery) + '&count=1&' + cacheBuster)
+	if (!secret || !secret.unsplash || !secret.unsplash.API_KEY) {
+		const fallback = getFallbackWallpaper();
+		updateWallpaper(fallback, { animate: true });
+		return;
+	}
+
+	wallpaperFetchInFlight = true;
+	const layer = getWallpaperLayer();
+	if (layer) {
+		layer.classList.add('is-loading');
+	}
+
+	const randomQuery = pickRandomUnsplashQuery(previousQuery);
+
+	axios.get(buildRandomPhotoRequestUrl(randomQuery))
 		.then(response => {
-			if (response.data && response.data.length > 0) {
-				let data = response.data[0]; // Get first photo from the array
-				// Handle cases where description might be null or empty
-				let description = data.description || data.alt_description || 'Beautiful landscape photo';
-				let o = {
-					image: data.urls.regular,
-					color: data.color,
-					description: description,
-					name: data.user.name,
-					link: data.user.links.html,
-					photo_link: data.links.html,
-					timestamp: new Date()/1000
-				};
-				updateWallpaper(o);
-				localStorage.setItem('wallpaper', JSON.stringify(o));
+			const list = Array.isArray(response.data) ? response.data : (response.data ? [response.data] : []);
+			if (list.length === 0) {
+				throw new Error('No photos returned from Unsplash');
 			}
-
+			const wallpaper = mapUnsplashPhotoToWallpaper(list[0], randomQuery);
+			updateWallpaper(wallpaper, { animate: true });
+			localStorage.setItem('wallpaper', JSON.stringify(wallpaper));
 		})
-		// eslint-disable-next-line no-unused-vars
 		.catch(error => {
-			let o = {
-				image: '../image/default.jpeg',
-				color: '#000000',
-				description: 'Default background image',
-				name: 'Brandon Griggs',
-				link: 'https://unsplash.com/@paralitik',
-				timestamp: new Date()/1000
-			};
-			updateWallpaper(o);
+			console.error('Error fetching new wallpaper:', error);
+			const cached = readWallpaperCache();
+			if (cached) {
+				updateWallpaper(cached, { animate: false });
+				return;
+			}
+			const fallback = getFallbackWallpaper();
+			updateWallpaper(fallback, { animate: true });
+			localStorage.setItem('wallpaper', JSON.stringify(fallback));
+		})
+		.finally(() => {
+			wallpaperFetchInFlight = false;
+			const layerDone = getWallpaperLayer();
+			if (layerDone) {
+				layerDone.classList.remove('is-loading');
+			}
 		});
-}
-
-function updateWallpaper(wallpaper){
-	document.body.style.backgroundImage = 'url(' + wallpaper.image + ')';
-	document.body.style.backgroundColor = (wallpaper.color || '#000000');
-	
-	// Ensure description element exists and has content
-	const descriptionElement = document.getElementById('description');
-	if (descriptionElement) {
-		descriptionElement.innerHTML = wallpaper.description || 'Beautiful photo';
-	}
-	
-	document.getElementById('name').innerHTML = wallpaper.name;
-	document.getElementById('link').href = wallpaper.link + '?utm_source=GoToExtension&utm_medium=referral';
-	document.getElementById('photo_link').href = wallpaper.photo_link + '?utm_source=GoToExtension&utm_medium=referral';
 }
 
 // Notes Widget functionality
@@ -867,3 +963,6 @@ function loadAllNotes() {
 		notesData = [];
 	}
 }
+
+window.getBgImage = getBgImage;
+window.forceNewBgImage = forceNewBgImage;

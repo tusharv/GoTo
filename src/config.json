@@ -325,19 +325,19 @@
 		"param": "lol"
 	},
 	"unsplash": {
-		"default": "https://unsplash.com/",
-		"search": "https://unsplash.com/s/photos/{0}",
-		"param": "nature"
+		"default": "https://unsplash.com/explore",
+		"search": "https://unsplash.com/images/{0}",
+		"param": "travel"
 	},
 	"unsp": {
-		"default": "https://unsplash.com/",
-		"search": "https://unsplash.com/s/photos/{0}",
-		"param": "birds"
+		"default": "https://unsplash.com/explore",
+		"search": "https://unsplash.com/images/{0}",
+		"param": "technology"
 	},
 	"us": {
-		"default": "https://unsplash.com/",
-		"search": "https://unsplash.com/s/photos/{0}",
-		"param": ""
+		"default": "https://unsplash.com/explore",
+		"search": "https://unsplash.com/images/{0}",
+		"param": "wallpapers"
 	},
 	"fontawesome": {
 		"default": "https://fontawesome.com/",
