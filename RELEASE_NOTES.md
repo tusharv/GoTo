@@ -1,4 +1,21 @@
 # GoTo Extension - Release Notes
+## Version 1.0.4.2 - MV3 Service Worker Reliability
+
+**Release Date:** December 2025
+
+### What's New
+
+- Omnibox handlers wait for config to finish loading after the service worker wakes from idle (Chrome MV3 compliant)
+- Custom keywords load only from `chrome.storage.local` for faster cold start (no `tabs` permission required)
+- Options page syncs legacy localStorage custom keywords into Chrome storage on load
+- New tab avoids errors when Typed.js is not ready after tab visibility changes
+
+### Impact
+
+- Fixes intermittent `goto` failures when the service worker was inactive; no new permissions
+
+---
+
 ## Version 1.0.4.1 - Documentation Update & Peerlist Keywords
 
 **Release Date:** October 2025

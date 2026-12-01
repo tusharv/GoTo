@@ -1,6 +1,6 @@
 {
   "name": "goto",
-  "version": "1.0.4.1",
+  "version": "1.0.4.2",
   "description": "GoTo and Search popular sites from your NewTab",
   "main": "src/js/background.js",
   "scripts": {

@@ -516,9 +516,31 @@ function highlightActiveSection() {
 }
 
 // Custom Keywords Management Functions
+async function syncCustomKeywordsToChromeStorage() {
+	if (!chrome?.storage?.local) {
+		return;
+	}
+	try {
+		const fromLocal = getCustomKeywords();
+		if (fromLocal.length === 0) {
+			return;
+		}
+		const { customKeywords: stored = [] } = await chrome.storage.local.get(['customKeywords']);
+		if (!Array.isArray(stored) || stored.length === 0) {
+			await chrome.storage.local.set({ customKeywords: fromLocal });
+			if (chrome?.runtime?.sendMessage) {
+				chrome.runtime.sendMessage({ action: 'refreshConfig' });
+			}
+		}
+	} catch (e) {
+		console.error('Error syncing custom keywords to chrome.storage:', e);
+	}
+}
+
 function initCustomKeywords() {
 	if (!customKeywordsList || !newKeywordInput || !newUrlInput || !addCustomKeywordBtn || !resetCustomKeywordsBtn) return;
-	
+
+	syncCustomKeywordsToChromeStorage();
 	// Load and display current custom keywords
 	loadAndDisplayCustomKeywords();
 	
