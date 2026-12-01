@@ -101,10 +101,10 @@ Traditional searching is a two-step process for GMail, Drive, GitHub and many mo
 | twitter | <https://x.com/> | goto twitter |
 | x | <https://x.com/> | goto x |
 | ud | <https://www.urbandictionary.com/> | goto ud |
-| unsp | <https://unsplash.com/> | goto unsp birds |
-| unsplash | <https://unsplash.com/> | goto unsplash nature |
+| unsp | <https://unsplash.com/explore> | goto unsp technology |
+| unsplash | <https://unsplash.com/explore> | goto unsplash travel |
 | urbandictionary | <https://www.urbandictionary.com/> | goto urbandictionary |
-| us | <https://unsplash.com/> | goto us |
+| us | <https://unsplash.com/explore> | goto us wallpapers |
 | wa | <https://web.whatsapp.com/> | goto wa |
 | weat | <https://openweathermap.org/> | goto weat |
 | weather | <https://openweathermap.org/> | goto weather |

@@ -139,6 +139,14 @@ chrome.omnibox.onInputChanged.addListener(async (text, suggest) => {
 	}
 });
 
+function formatSearchReplacement(key, query) {
+	const searchUrl = config[key]?.search || '';
+	if (searchUrl.includes('unsplash.com/images/')) {
+		return query.trim().toLowerCase().replace(/\s+/g, '-');
+	}
+	return encodeURIComponent(query);
+}
+
 function getService(options) {
 	if (!options || typeof options !== 'string' || options.trim() === '') {
 		return 'https://www.google.com/search?q=';
@@ -155,11 +163,11 @@ function getService(options) {
 		return config[keyAction].default;
 	}
 	if (params.length === 2 && Object.prototype.hasOwnProperty.call(config, keyAction) && config[keyAction].search) {
-		return config[keyAction].search.replace('{0}', params[1]);
+		return config[keyAction].search.replace('{0}', formatSearchReplacement(keyAction, params[1]));
 	}
 	if (params.length >= 2 && Object.prototype.hasOwnProperty.call(config, keyAction) && config[keyAction].search) {
 		const query = params.slice(1).join(' ');
-		return config[keyAction].search.replace('{0}', encodeURIComponent(query));
+		return config[keyAction].search.replace('{0}', formatSearchReplacement(keyAction, query));
 	}
 
 	return 'https://www.google.com/search?q=' + encodeURIComponent(options);

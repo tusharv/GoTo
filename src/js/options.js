@@ -45,8 +45,7 @@ let conflictBannerContainer;
 
 // Popular keywords UI removed
 
-// Default Unsplash queries
-const DEFAULT_UNSPLASH_QUERIES = ['nature', 'animals', 'landscape', 'minimalist', 'abstract', 'architecture'];
+/* global DEFAULT_UNSPLASH_QUERIES, getUnsplashQueriesFromStorage */
 
 // init() will be called after config is loaded
 
@@ -381,24 +380,7 @@ function resetCurrentWallpaper() {
 }
 
 function getCurrentQueries() {
-	let queries = [];
-	try {
-		const stored = localStorage.getItem('unsplashQueries');
-		if (stored) {
-			const parsed = JSON.parse(stored);
-			if (Array.isArray(parsed) && parsed.length > 0) {
-				queries = parsed;
-			}
-		}
-	} catch (e) {
-		console.error('Error loading queries:', e);
-	}
-	
-	if (queries.length === 0) {
-		queries = [...DEFAULT_UNSPLASH_QUERIES];
-	}
-	
-	return queries;
+	return getUnsplashQueriesFromStorage();
 }
 
 function saveQueries(queries) {
