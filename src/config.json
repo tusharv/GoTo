@@ -316,7 +316,7 @@
 	},
 	"color": {
 		"default": "https://picular.co/",
-		"search": "https://picular.co/{0}",
+		"search": "https://picular.co/?q={0}",
 		"param": "gold"
 	},
 	"giphy": {

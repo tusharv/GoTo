@@ -164,11 +164,13 @@ function onFocusUpdate() {
 	case 'visible':
 		isVisible = true;
 		updateTime();
-		typed.start();
+		if (typed) {
+			typed.start();
+		}
 		break;
 	case 'hidden':
 		isVisible = false;
-		if (!typed.isPaused) {
+		if (typed && !typed.isPaused) {
 			typed.stop();
 		}
 		break;
